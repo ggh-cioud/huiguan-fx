@@ -33,6 +33,6 @@ export function Sparkline({ points }: { points: Point[] }) {
   if (points.length < 2) return <span className="muted">—</span>;
   const values = points.map(p => p.rate), min = Math.min(...values), range = Math.max(...values) - min || Math.max(min * .005, .000001);
   const coords = values.map((v,i) => `${3 + i/(values.length-1)*94},${31 - (v-min)/range*25}`).join(" ");
-  return <svg className="sparkline" viewBox="0 0 100 38" aria-label={t("{start} 至 {end} 的每日参考汇率走势（Frankfurter）",{start:points[0].date,end:points.at(-1)!.date})} role="img"><polyline points={coords} fill="none" stroke={points.at(-1)!.rate >= points[0].rate ? "#b5eb70" : "#f58e9a"} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"/></svg>;
+  return <svg className="sparkline" viewBox="0 0 100 38" aria-label={t("{start} 至 {end} 的每日参考汇率走势（Frankfurter）",{start:points[0].date,end:points.at(-1)!.date})} role="img"><polyline points={coords} fill="none" stroke={points.at(-1)!.rate >= points[0].rate ? "var(--fx-success)" : "var(--fx-danger)"} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"/></svg>;
 }
 export function Notice({ title, detail, loading = false, retry }: { title: string; detail: string; loading?: boolean; retry?: () => void }) { const { t } = useLanguage(); return <div className="empty-state" role={loading ? "status" : "alert"}>{loading ? <RefreshCw className="spin"/> : <Activity/>}<h3>{title}</h3><p>{detail}</p>{retry && <button className="button secondary" onClick={retry}>{t("重试")}</button>}</div>; }

@@ -1,0 +1,202 @@
+/* Existing dark surfaces and the shared controls use the same semantic palette. */
+:root {
+  --fx-success: #b5eb70;
+  --fx-danger: #f58e9a;
+  --fx-warning: #f2c782;
+  --fx-highlight: #293b24;
+  --fx-highlight-border: #607c48;
+  --fx-tint: #151f2b;
+  --fx-chart-grid: #243240;
+}
+
+.icon-button.theme-switch {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+}
+.theme-switch[aria-expanded="true"] {
+  background: var(--fx-highlight);
+  color: var(--primary);
+}
+.theme-menu {
+  min-width: 162px;
+  padding: 5px;
+  border-color: var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 36px rgb(5 17 29 / 17%);
+}
+.theme-label {
+  padding: 7px 11px 6px;
+  color: var(--muted-foreground);
+  font-size: .75rem;
+}
+.theme-option {
+  min-height: 42px;
+  padding: 7px 14px 7px 11px;
+  gap: 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.theme-option > span:first-child { left: auto; right: 10px; }
+.theme-option[data-state="checked"] { color: var(--primary); background: var(--fx-highlight); }
+.theme-option:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --background: #f2f5f7;
+  --foreground: #152433;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --popover: #fff;
+  --popover-foreground: var(--foreground);
+  --primary: #086342;
+  --primary-foreground: #fff;
+  --secondary: #edf2f6;
+  --secondary-foreground: #32485e;
+  --muted: #eef3f6;
+  --muted-foreground: #52667a;
+  --accent: #e5eef2;
+  --accent-foreground: #152f45;
+  --destructive: #b52343;
+  --border: #d8e2e8;
+  --input: #bbcbd5;
+  --ring: #138358;
+  --chart-1: #108159;
+  --chart-2: #116bb4;
+  --fx-success: #087448;
+  --fx-danger: #ba304e;
+  --fx-warning: #895103;
+  --fx-highlight: #dff3e6;
+  --fx-highlight-border: #70b68f;
+  --fx-tint: #f4f7fa;
+  --fx-chart-grid: #d8e3ea;
+  --fx-shadow: 0 2px 4px rgb(27 50 74 / 3%);
+}
+
+/* Header, controls and the four currency tiles. */
+html[data-theme="light"] .topbar { background: var(--card); }
+html[data-theme="light"] .brand-icon { background: #bcf566; color: #18320d; }
+html[data-theme="light"] :is(.section-nav, .feedback-link, .overview-meta, .picker-code) {
+  color: var(--secondary-foreground);
+}
+html[data-theme="light"] :is(.section-nav a, .feedback-link):hover { color: var(--primary); }
+html[data-theme="light"] :is(.reference-badge, .amount-presets button[aria-pressed="true"]) {
+  color: var(--primary);
+  background: var(--fx-highlight);
+  border-color: var(--fx-highlight-border);
+}
+html[data-theme="light"] :is(.language-switch, .period-radio, .conversion-modes) {
+  background: var(--fx-tint);
+  border-color: var(--border);
+}
+html[data-theme="light"] :is(.language-switch button, .period-radio > label, .conversion-modes button) {
+  color: var(--muted-foreground);
+}
+html[data-theme="light"] :is(.language-switch button, .period-radio > label, .conversion-modes button):hover {
+  color: var(--foreground);
+}
+html[data-theme="light"] :is(.language-switch button[aria-pressed="true"], .conversion-modes button[aria-pressed="true"], .period-radio > label.active-period) {
+  color: var(--primary);
+  background: var(--fx-highlight);
+}
+html[data-theme="light"] :is(.primary, .notification-count, .skip-link) { color: var(--primary-foreground); }
+html[data-theme="light"] .primary:hover { background: #034d32; }
+html[data-theme="light"] :is(.secondary, .currency-select, .sort-select, .amount-input input, .search-box, .manual-copy textarea) {
+  color: var(--foreground);
+  background: var(--card);
+  border-color: var(--input);
+}
+html[data-theme="light"] .amount-presets button:not([aria-pressed="true"]),
+html[data-theme="light"] .swap-button {
+  color: var(--secondary-foreground);
+  background: var(--fx-tint);
+  border-color: var(--input);
+}
+html[data-theme="light"] :is(.secondary, .currency-select, .amount-presets button, .sort-select):hover {
+  border-color: var(--fx-highlight-border);
+}
+html[data-theme="light"] :is(.icon-button, .currency-select > svg, .empty-state > svg) { color: var(--muted-foreground); }
+html[data-theme="light"] :is(.icon-button:hover, .dialog-close:hover) {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+html[data-theme="light"] .theme-switch[aria-expanded="true"] { color: var(--primary); background: var(--fx-highlight); }
+html[data-theme="light"] :is(.quote-card, .panel, .alert-shortcut, .alerts-loading) {
+  background: var(--card);
+  box-shadow: var(--fx-shadow);
+}
+html[data-theme="light"] .quote-card:hover { border-color: var(--fx-highlight-border); }
+html[data-theme="light"] .selected-card {
+  background: linear-gradient(120deg, #eefbf2, #f7fcf7);
+  border-color: var(--fx-highlight-border);
+}
+html[data-theme="light"] .coin { background: #e7f1ff; color: #23559f; }
+html[data-theme="light"] .coin-USD { background: #d9f3e5; color: #096343; }
+html[data-theme="light"] .coin-EUR { background: #efeaff; color: #6145b4; }
+html[data-theme="light"] .coin-JPY { background: #fce9ee; color: #a42647; }
+html[data-theme="light"] .coin-GBP { background: #e7ecff; color: #394da5; }
+html[data-theme="light"] .positive { color: var(--fx-success); }
+html[data-theme="light"] .negative { color: var(--fx-danger); }
+
+/* Captions, chart labels, conversion estimates and table details. */
+html[data-theme="light"] :is(
+  .quote-card-label > div > span, .quote-card .quote-caption, .quote-card .card-date,
+  .history-heading p, .history-price small, .history-chart .recharts-cartesian-axis-tick text,
+  .chart-summary, .chart-data, .chart-footnote, .field-label, .conversion-costs summary > span,
+  .cost-inputs label, .conversion-costs p, .manual-copy, .copy-hint, .conversion-note,
+  .currency-name span, .comparison-date, .mobile-date, .table-bottom, .data-status,
+  .data-disclosure, .details-progress, .footer-divider, footer, .alert-shortcut small,
+  .alerts-list-heading, .alerts-list-heading h3 span, .dialog-close, .alerts-empty,
+  .alert-status, .alert-item p span, .alert-item small, .alerts-dialog [data-slot="dialog-description"],
+  .market-tabs [data-slot="tabs-trigger"]:not([data-state="active"])
+) { color: var(--muted-foreground); }
+html[data-theme="light"] :is(.history-heading h2 svg, .converter-panel h2 svg) { color: var(--primary); }
+html[data-theme="light"] .history-chart .recharts-cartesian-axis-tick text { fill: var(--muted-foreground); }
+html[data-theme="light"] .chart-skeleton { background: linear-gradient(#e8f1f5, var(--card)); }
+html[data-theme="light"] .chart-tooltip {
+  color: var(--muted-foreground);
+  background: var(--popover);
+  border-color: var(--border);
+  box-shadow: 0 7px 24px rgb(30 61 75 / 12%);
+}
+html[data-theme="light"] :is(.chart-summary b, .alert-shortcut, .alerts-list-heading h3, .alert-item p) {
+  color: var(--foreground);
+}
+html[data-theme="light"] .conversion-result {
+  border-color: #b6dec6;
+  background: #effaf3;
+  color: #1e4835;
+}
+html[data-theme="light"] .conversion-result :is(strong small, p, span) { color: #3a614d; }
+html[data-theme="light"] .conversion-breakdown { border-color: #c6e4d1; }
+html[data-theme="light"] :is(.market-tabs span, .alert-icon) { background: var(--muted); color: var(--secondary-foreground); }
+html[data-theme="light"] [data-slot="table-head"] { background: var(--fx-tint); color: var(--muted-foreground); }
+html[data-theme="light"] :is([data-slot="table-row"], footer, .stale-popover li) { border-color: var(--border); }
+html[data-theme="light"] [data-slot="table-row"]:hover { background: var(--fx-tint); }
+html[data-theme="light"] [data-slot="table-row"].selected-row { background: #f1faf5; }
+html[data-theme="light"] .star-button.starred { color: #925f00; }
+html[data-theme="light"] footer > span:first-child { color: var(--secondary-foreground); }
+html[data-theme="light"] [data-slot="switch-thumb"] { background: #fff; }
+
+/* Radix menus and dialogs render outside the dashboard's DOM subtree. */
+html[data-theme="light"] :is([data-slot="select-content"], [data-slot="popover-content"], [data-slot="dialog-content"]) {
+  border-color: var(--border);
+}
+html[data-theme="light"] .alerts-dialog {
+  background: var(--card) !important;
+  border-color: var(--border) !important;
+}
+html[data-theme="light"] .alert-item { background: var(--fx-tint); }
+html[data-theme="light"] :is(.alert-shortcut-icon, .triggered .alert-icon) { background: var(--fx-highlight); color: var(--primary); }
+html[data-theme="light"] :is(.connection-banner, .conversion-result.stale-result) {
+  border-color: #e5c283;
+  background: #fff6e1;
+  color: var(--fx-warning);
+}
+html[data-theme="light"] :is(
+  .connection-banner > button, .stale-trigger, .stale-popover h2, .warning-text, .older-badge,
+  .quote-card .card-date.warning-text, .conversion-result.stale-result :is(strong, small, p, span)
+) { color: var(--fx-warning); }
+html[data-theme="light"] .stale-result .conversion-breakdown { border-color: #e5c283; }
+html[data-theme="light"] .stale-popover :is(p, time) { color: var(--secondary-foreground); }

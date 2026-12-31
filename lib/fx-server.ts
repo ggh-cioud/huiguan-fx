@@ -59,7 +59,7 @@ async function getDailySnapshot(base: string, details = true): Promise<Snapshot>
   const historyAvailable = previousResult.status === "fulfilled";
   const quotes = latest.map(row => {
     const currency = currencies.find(c => c.code === row.quote)!;
-    const points: Point[] = history.filter(h => h.base === base && h.quote === row.quote && h.date < row.date).sort((a,b) => a.date.localeCompare(b.date)).slice(-7).map(h => ({ date: h.date, rate: 1 / h.rate }));
+    const points: Point[] = history.filter(h => h.base === base && h.quote === row.quote && h.date < row.date).sort((a,b) => a.date.localeCompare(b.date)).slice(-6).map(h => ({ date: h.date, rate: 1 / h.rate }));
     const previousRow = previousRows.find(p => p.quote === row.quote && p.base === base && p.date < row.date);
     const previous = points.at(-1) ?? (previousRow ? { date: previousRow.date, rate: 1 / previousRow.rate } : undefined), rate = 1 / row.rate;
     return { ...currency, date: row.date, rate, previousDate: previous?.date ?? null, change: previous ? (rate / previous.rate - 1) * 100 : null, points: [...points, { date: row.date, rate }] };
@@ -71,6 +71,14 @@ async function getDailyPair(from: string, to: string): Promise<PairRate> {
   const currencies = await getCurrencies();
   if (![from,to].every(code => currencies.some(c => c.code === code))) throw new FxError("暂不支持所选货币。", 404);
   if (from === to) return { from, to, rate: 1, date: new Date().toISOString().slice(0,10), fetchedAt: new Date().toISOString(), source: DAILY_SOURCE, frequency: "daily" };
+  // The provider rounds the two directions independently. Prefer the same
+  // row and direction used by the dashboard for conversions and alerts.
+  const table = await fetchJson<RawRate[]>(`rates?base=${to}`);
+  const inverse = table.find(r => validRate(r) && r.base === to && r.quote === from);
+  if (inverse && Number.isFinite(1 / inverse.rate)) {
+    return { from, to, rate: 1 / inverse.rate, date: inverse.date, fetchedAt: new Date().toISOString(), source: DAILY_SOURCE, frequency: "daily" };
+  }
+  // Some cross-rates are only available as a direct quote.
   const rows = await fetchJson<RawRate[]>(`rates?base=${from}&quotes=${to}`);
   const row = rows.find(r => validRate(r) && r.base === from && r.quote === to);
   if (!row) throw new FxError("暂时没有这组货币的数据。", 404);

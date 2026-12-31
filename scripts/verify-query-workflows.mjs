@@ -10,7 +10,7 @@ for (const name of ['fx', 'i18n', 'conversion', 'query-state', 'oxr', 'fx-server
   const code = ts.transpileModule(await fs.readFile(`lib/${name}.ts`, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText.replace(/from "\.\/([\w-]+)"/g, 'from "./$1.mjs"');
   await fs.writeFile(path.join(output, `${name}.mjs`), code);
 }
-const { estimateConversion, decimalInput } = await import(pathToFileURL(path.join(output, 'conversion.mjs')));
+const { estimateConversion, decimalInput, currencyDigits, formatAmount } = await import(pathToFileURL(path.join(output, 'conversion.mjs')));
 const { DEFAULT_QUERY, restoreQuery, readSharedQuery, shareQueryUrl } = await import(pathToFileURL(path.join(output, 'query-state.mjs')));
 const checks = [];
 async function check(name, fn) { await fn(); checks.push(name); }
@@ -30,6 +30,61 @@ await check('Target amount inversion recovers the payment without rounding the c
   assert.ok(Math.abs(result.paid - 1000) < 1e-9);
   assert.ok(Math.abs(estimateConversion({ ...costs, amount: String(result.paid) }, 7).received - 6722.1) < 1e-9);
   assert.equal(estimateConversion({ ...costs, amount: '0', mode: 'receive' }, 7).received, 0);
+});
+await check('The rounded payment reaches the target and the previous cent falls short', () => {
+  const result = estimateConversion({ ...basic, amount: '10000', mode: 'receive' }, 7, 'USD');
+  assert.deepEqual(result, { paid: 1428.58, received: 10000.06, surplus: .06, fee: 0, effectiveRate: 7 });
+  assert.equal(estimateConversion({ ...basic, amount: '1428.57' }, 7, 'USD').received, 9999.99);
+  assert.equal(estimateConversion({ ...basic, amount: '1428.58' }, 7, 'USD').received, result.received);
+});
+await check('Payment units and display match zero, two and three fraction digit currencies', () => {
+  for (const [code, digits, paid, text] of [
+    ['JPY', 0, 1429, '1,429'], ['USD', 2, 1428.58, '1,428.58'], ['KWD', 3, 1428.572, '1,428.572'],
+  ]) {
+    const result = estimateConversion({ ...basic, amount: '1e4', mode: 'receive' }, 7, code);
+    assert.equal(currencyDigits(code), digits);
+    assert.equal(result.paid, paid);
+    assert.equal(formatAmount(result.paid, code), text);
+  }
+  assert.equal(formatAmount(2, 'KWD'), '2.000');
+  assert.equal(formatAmount(.00023, 'USD'), '0.00023');
+  assert.equal(formatAmount(1e-10, 'USD'), '<0.00000001');
+});
+await check('Exact boundaries do not gain an extra cent and smaller real remainders round up', () => {
+  const costs = { ...basic, mode: 'receive', feePercent: '2', fixedFee: '10', spreadPercent: '1' };
+  assert.deepEqual(estimateConversion({ ...costs, amount: '6722.1' }, 7, 'USD'),
+    { paid: 1000, received: 6722.1, surplus: 0, fee: 30, effectiveRate: 6.93 });
+  assert.deepEqual(estimateConversion({ ...costs, amount: '6722.11' }, 7, 'USD'),
+    { paid: 1000.01, received: 6722.167914, surplus: .057914, fee: 30.0002, effectiveRate: 6.93 });
+  for (const [amount, rate, paid] of [['0.29', 1, .29], ['0.07', .1, .7], ['1.000000000000001', 1, 1.01], ['1e-5', .0001, .1]]) {
+    assert.equal(estimateConversion({ ...basic, amount, mode: 'receive' }, rate, 'USD').paid, paid);
+  }
+  assert.equal(estimateConversion({ ...basic, amount: '0', mode: 'receive' }, 7, 'USD').paid, 0);
+  assert.equal(estimateConversion({ ...basic, amount: '0.3', fixedFee: '0.3' }, 7, 'USD').received, 0);
+});
+await check('Reverse estimates are minimal across fee, spread and payment currency combinations', () => {
+  for (const code of ['JPY', 'CNY', 'BHD']) {
+    const digits = currencyDigits(code);
+    for (const rate of [.00375, 1, 7.014, 150]) {
+      for (const amount of ['0.01', '1', '105.4', '10000']) {
+        const costs = { ...basic, feePercent: '0.25', fixedFee: '1.1', spreadPercent: '0.7' };
+        const inverse = estimateConversion({ ...costs, mode: 'receive', amount }, rate, code);
+        const replay = estimateConversion({ ...costs, amount: inverse.paid.toFixed(digits) }, rate, code);
+        const previous = estimateConversion({ ...costs, amount: (inverse.paid - 10 ** -digits).toFixed(digits) }, rate, code);
+        assert.equal(replay.received, inverse.received);
+        assert.equal(replay.fee, inverse.fee);
+        assert.ok(inverse.received >= Number(amount));
+        assert.ok(previous === null || previous.received < Number(amount));
+      }
+    }
+  }
+});
+await check('Inexactly representable payments and underflow never masquerade as valid zeroes', () => {
+  assert.equal(decimalInput('1e-999'), null);
+  assert.equal(decimalInput('0e-99999999999999999999'), 0);
+  assert.equal(estimateConversion({ ...basic, amount: '1e308', mode: 'receive' }, .001, 'USD'), null);
+  assert.equal(estimateConversion({ ...basic, amount: '9007199254740993', mode: 'receive' }, 1, 'USD'), null);
+  assert.equal(estimateConversion({ ...basic, amount: '1e-310' }, 1e-50, 'USD'), null);
 });
 await check('Invalid costs, insufficient payment and overflow never produce a misleading result', () => {
   for (const value of ['', '-1', 'NaN', 'Infinity', '0x10', '1e999']) assert.equal(decimalInput(value), null);

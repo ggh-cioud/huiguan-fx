@@ -39,6 +39,9 @@ Assert-Check ($history.frequency -eq 'daily' -and $history.source -match 'Frankf
 $history7 = Get-Api '/api/history?from=USD&to=CNY&days=7'
 Assert-Check ($history7.points.Count -ge 2 -and $history7.points.Count -le $history.points.Count) 'History period is applied'
 $pair = Get-Api '/api/quote?from=USD&to=CNY'
+if ($ExpectedFrequency -eq 'daily') {
+  Assert-Check ($pair.frequency -eq 'daily' -and $pair.rate -eq $usd.rate -and $pair.date -eq $usd.date) 'Daily board and converter agree on the same rate and date'
+}
 $inverse = Get-Api '/api/quote?from=CNY&to=USD'
 Assert-Check ([Math]::Abs(($pair.rate * $inverse.rate) - 1) -lt 0.0005) 'Inverse direction agrees within source rounding'
 $same = Get-Api '/api/quote?from=CNY&to=CNY'

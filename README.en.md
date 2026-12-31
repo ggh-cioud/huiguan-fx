@@ -6,18 +6,26 @@
 
 Look up exchange rates, explore daily history and estimate how much a recipient will get after fees. No sign-in is required. **Run locally without an API key for daily reference rates**, or supply your own Open Exchange Rates App ID for hourly quotes. Select **EN** in the header to switch to English.
 
-In v0.3.0 the local preview and Cloudflare Workers deployment share the same source. D1 lets multiple Worker instances reuse a quote. Both run independently of ChatGPT and Sites.
+**v0.4.0** adds a customizable dashboard, currency-aware payment rounding, light and dark themes, and a bottom navigation bar on phones. Local previews and Cloudflare Workers share the same source, with D1 caching quotes across instances.
 
-![Huiguan FX on desktop with currency cards, daily history and conversion](docs/dashboard.png)
+![Huiguan FX in light mode with currency cards, daily history and conversion](docs/desktop-v040.jpg)
 
 <details>
 <summary>Mobile preview</summary>
 
-<img src="docs/mobile.png" alt="Huiguan FX on a phone" width="320">
+<img src="docs/mobile-v040.jpg" alt="Dark theme and mobile navigation" width="310">
+<img src="docs/cards-v040.jpg" alt="Reordering home cards on a phone" width="310">
 
 </details>
 
-Screenshots illustrate the interface. Check each quote's timestamp, source and frequency in the dashboard.
+Screenshots show a local preview using the daily feed. Check each quote's timestamp, source and frequency in the dashboard.
+
+## Personalize your dashboard
+
+- **Home cards.** Open **Customize** beside the refresh button. Search by code, Chinese or English name, add currencies from your watchlist and choose one to eight cards. Drag rows or use the arrows to reorder. Save to apply, cancel to discard edits, or reset and save to restore the four defaults.
+- **Missing rates.** A card that matches the base or has no current quote stays in your saved order and returns when available. If all cards are hidden, the dashboard shows temporary defaults. Editing cards leaves your watchlist unchanged.
+- **Appearance.** Choose **Dark**, **Light** or **System** from the theme icon in the header. The first visit defaults to dark. Appearance and cards sync across same-origin tabs in your browser and stay out of shared links.
+- **Mobile.** At widths up to 820 pixels, use the bottom bar for Home, Convert, Chart, Watchlist and Alerts. Tapping a home card jumps to its chart. Watchlist clears the list search while preserving the amount and shared query.
 
 ## Run locally
 
@@ -64,7 +72,9 @@ net received   = [gross payment × (1 − fee rate) − fixed fee] × effective 
 gross payment  = (target received / effective rate + fixed fee) / (1 − fee rate)
 ```
 
-Inputs must be nonnegative and the fee percentage and spread must each be below 100%. No result is shown if the payment cannot cover the fees. Calculations use floating-point precision. Paying the rounded amount shown by the reverse calculation may lead to a small difference. Actual charges and rounding vary by provider. Huiguan FX provides estimates and does not execute transactions.
+Inputs must be nonnegative and the fee percentage and spread must each be below 100%. No result is shown if the payment cannot cover the fees. Daily conversions prefer the same source row as the dashboard to avoid differences between independently rounded directions.
+
+**I want to receive** rounds the payment up to the currency's smallest unit using decimal arithmetic. The converter then reapplies the fees and shows the projected receipt and any excess. At 7 CNY per USD with no fees, 1,428.57 USD would yield 9,999.99 CNY. For a 10,000 CNY target, the dashboard shows 1,428.58 USD and an estimated 10,000.06 CNY receipt. Currency digits come from `Intl.NumberFormat`. Actual rates, charges and rounding may vary by provider.
 
 **Sharing.** Copy result includes fees and quote time. Share query creates a `#q=1&…` fragment with currencies, amount, fees, mode, base, time range and language. The recipient fetches new quotes. The link omits favorites, alerts, rate snapshots and secrets. Browsers do not send the fragment in HTTP requests, but **anyone with the link can read the amount and fees**. Link settings override saved preferences. Invalid fields fall back to defaults. You can copy text manually when clipboard access is unavailable. A loopback URL works only on the machine running the preview.
 
@@ -92,7 +102,7 @@ Browsers with `document.modelContext` can also use `read_exchange_rates` and `co
 
 ## Development and verification
 
-See the [v0.3.0 verification record](docs/verification-v0.3.0.md). In a Git clone, run `npm run check:public` after staging to check the Git index for private files and version mismatches.
+See the [v0.4.0 verification record](docs/verification-v0.4.0.md). In a Git clone, run `npm run check:public` after staging to check the Git index for private files and version mismatches.
 
 Run these commands at the repository root after installing dependencies.
 
@@ -130,6 +140,6 @@ For live provider checks, start the local preview on port 5173 and run `./script
 
 ## Roadmap and license
 
-Priorities include clearer rounded amounts, customizable dashboard cards and mobile navigation. Intraday history, multi-currency conversion and offline viewing are under consideration. See [contribution guidelines](CONTRIBUTING.md) and [security reporting](SECURITY.md) before opening an issue.
+Planned areas include intraday history, multi-currency comparisons and historical conversion. See [contribution guidelines](CONTRIBUTING.md) and [security reporting](SECURITY.md) before opening an issue.
 
 The code is [MIT licensed](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md), [Open Exchange Rates terms](https://openexchangerates.org/terms) and [Frankfurter documentation](https://frankfurter.dev/) for separate dependency and data conditions.

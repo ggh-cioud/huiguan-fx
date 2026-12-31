@@ -55,13 +55,13 @@ async function upstream(request) {
       const base = url.searchParams.get("base");
       const requested = url.searchParams.get("quotes");
       if (!url.searchParams.has("from")) {
-        // Snapshot lists use the inverse of the base-to-quote rate. The
-        // converter uses a direct rate. Both represent the same daily price.
+        // A direct quote may be rounded differently. The converter and
+        // snapshot must both use the dashboard's destination-based table.
         if (base === "CNY" && !requested) {
           return Response.json([{ base, quote: "USD", date: day(1), rate: 1 / 6 }]);
         }
         if (base === "USD" && requested === "CNY") {
-          return Response.json([{ base, quote: "CNY", date: day(1), rate: 6 }]);
+          return Response.json([{ base, quote: "CNY", date: day(1), rate: 5.9999 }]);
         }
       } else if (requested) {
         const quotes = requested.split(",");

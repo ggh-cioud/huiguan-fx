@@ -20,6 +20,9 @@ globalThis.fetch = async input => {
   if (url.pathname.endsWith('currencies')) return Response.json(['CNY','USD','JPY','GBP','EUR'].map(code=>({iso_code:code,name:code,symbol:code})));
   if (base === 'GBP') return new Response('Unavailable', { status: 503 });
   if (base === 'EUR') return Response.json([]);
+  if (base === 'USD' && url.searchParams.get('quotes') === 'CNY') return Response.json([
+    {date:'2026-09-10',base:'USD',quote:'CNY',rate:7.9999}
+  ]);
   const old = [{date:'2026-09-09',base:'CNY',quote:'USD',rate:.1},{date:'2026-09-09',base:'CNY',quote:'JPY',rate:8}];
   const latest = [{date:'2026-09-10',base:'CNY',quote:'USD',rate:.125},{date:'2026-09-10',base:'CNY',quote:'JPY',rate:10},{date:'2026-09-10',base:'CNY',quote:'EUR',rate:0}];
   if (url.searchParams.has('date')) return Response.json(old);
@@ -40,6 +43,12 @@ try {
     assert.equal(snapshot.base,'CNY');assert.equal(snapshot.frequency,'daily');assert.equal(snapshot.quotes.length,2);assert.equal(usd.points.at(-1).rate,8);
   });
   await check('Server cache reuses validated snapshots without duplicate upstream requests',async()=>{const count=calls.length;await server.getSnapshot('CNY');assert.equal(calls.length,count);});
+  await check('Daily conversion and board use the same quote even when provider directions round differently',async()=>{
+    const count=calls.length, usd=snapshot.quotes.find(q=>q.code==='USD');
+    const pair=await server.getPair('USD','CNY');
+    assert.equal(pair.rate,usd.rate);assert.equal(pair.date,usd.date);
+    assert.equal(calls.length,count,'the existing daily table is reusable');
+  });
   await check('Invalid codes and unsupported currencies fail deliberately',async()=>{
     await assert.rejects(()=>server.getPair('../','USD'),e=>e.status===400);await assert.rejects(()=>server.getPair('ZZZ','USD'),e=>e.status===404);
     await assert.rejects(()=>server.getPair('EUR','USD'),e=>e.status===404);

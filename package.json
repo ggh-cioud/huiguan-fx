@@ -1,6 +1,6 @@
 {
   "name": "huiguan-fx",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Bilingual exchange rate dashboard with hourly snapshots shared through Cloudflare D1.",
   "license": "MIT",
   "repository": {
@@ -16,7 +16,7 @@
     "dev": "vinext dev --port 5173",
     "build": "vinext build",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/verify-domain.mjs && node scripts/verify-hourly.mjs && node scripts/verify-market-tools.mjs && node scripts/verify-query-workflows.mjs && node scripts/verify-shared-hourly.mjs && node --test scripts/deployment.test.mjs",
+    "test": "node scripts/verify-domain.mjs && node scripts/verify-hourly.mjs && node scripts/verify-market-tools.mjs && node scripts/verify-query-workflows.mjs && node scripts/verify-cards.mjs && node scripts/verify-shared-hourly.mjs && node --test scripts/deployment.test.mjs",
     "test:worker": "node scripts/verify-worker-cache.mjs",
     "check:public": "node scripts/verify-public.mjs",
     "check": "npm run typecheck && npm test",
