@@ -1,7 +1,7 @@
 "use client";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ArrowDownUp, ArrowUpRight, Globe2, RefreshCw, Search, Star, Bell, Clock3, ChevronRight, Info, Check, ChartNoAxesCombined, Download } from "lucide-react";
+import { ArrowDownUp, CodeXml, ChevronDown, Globe2, RefreshCw, Search, Star, Bell, Clock3, ChevronRight, Info, Check, ChartNoAxesCombined, Download } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,7 +15,8 @@ import { LanguageSwitch, useLanguage } from "./language-provider";
 import { readLocal, writeLocal, requestJson, useSnapshot, useHistory, usePair, useAlerts, useQuoteClock } from "./use-market";
 import { COMMON, formatRate, isOlderQuote, HOUR_MS, convertAmount, type PairRate, type RateAlert } from "@/lib/fx";
 import { ratesCsv, historyCsv } from "@/lib/fx-export";
-import { filterQuotes, staleQuoteCount } from "@/lib/market-view";
+import { filterQuotes } from "@/lib/market-view";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { downloadCsv } from "./export-csv";
 import { QUERY_STORAGE_KEY, readSharedQuery, restoreQuery, shareQueryUrl, type QueryState } from "@/lib/query-state";
 import type { ConversionInputs } from "@/lib/conversion";
@@ -80,7 +81,9 @@ export default function Dashboard() {
   const quotes=useMemo(()=>[...(data?.quotes || [])].sort((a,b)=>(COMMON.indexOf(a.code)<0?999:COMMON.indexOf(a.code))-(COMMON.indexOf(b.code)<0?999:COMMON.indexOf(b.code))||a.code.localeCompare(b.code)),[data]);
   const current=quotes.find(q=>q.code===selected);
   const filtered=useMemo(()=>filterQuotes(quotes,tab,favorites,query,sort),[quotes,tab,favorites,query,sort]);
-  const staleCount = now === undefined ? 0 : staleQuoteCount(quotes, now);
+  const staleQuotes = now === undefined ? [] : quotes.filter(q => isOlderQuote(q.date, now));
+  const frequencyLabel = data ? t(hourly ? "小时参考汇率" : "每日参考汇率") : t(market.error ? "暂时无法获取报价" : "正在获取报价");
+  const updateLabel = t(hourly ? "每小时自动更新" : "每小时检查更新");
   const exportRates=()=>{if(data&&filtered.length){downloadCsv(`huiguan-rates-${base}-${new Date().toISOString().slice(0,10)}.csv`,ratesCsv(data,filtered,Date.now(),locale));toast.success(t("已导出 {count} 种货币",{count:filtered.length}),{description:t("包含当前筛选的全部结果、原始报价时间及数据来源。")});}};
   const exportHistory=()=>{if(history.data?.points.length){downloadCsv(`huiguan-history-${selected}-${base}-${days}d.csv`,historyCsv(history.data,Date.now(),locale));toast.success(t("已导出 {count} 个报价日",{count:history.data.points.length}));}};
   const primaryCodes=COMMON.filter(code=>code!==base).slice(0,4);
@@ -105,23 +108,99 @@ export default function Dashboard() {
 
   return <div className="app-shell"><Toaster theme="dark" richColors position="top-right" closeButton containerAriaLabel={t("通知")} toastOptions={{closeButtonAriaLabel:t("关闭通知")}}/>
     <a className="skip-link" href="#main">{t("跳转到汇率看板")}</a>
-    <header className="topbar"><a href="/" className="brand" aria-label={t("汇观 FX 首页")}><span className="brand-icon"><ArrowDownUp size={22}/></span><strong>{t("汇观")}<span>FX</span></strong></a><span className="topbar-title">{t("全球汇率观察")}</span><span className="reference-badge">{hourly?t("小时参考汇率"):data?t("每日参考汇率"):t("小时级待连接")}</span><LanguageSwitch/><button className="icon-button header-bell" aria-label={t("打开汇率提醒，{count} 条待触发",{count:activeCount})} onClick={()=>setAlertsOpen(true)}><Bell size={20}/>{activeCount>0&&<span className="notification-count">{activeCount}</span>}</button></header>
-    <main className="workspace" id="main"><div className="heading-row"><div><div className="eyebrow">CURRENCY OVERVIEW</div><h1>{t("汇率，一目了然")}<span>.</span></h1><p>{t("用熟悉的货币，观察世界的变化。")}</p></div><div className="heading-actions"><button className="button secondary" onClick={()=>setAlertsOpen(true)}><Bell size={16}/>{t("设置提醒")}</button><button className="button primary refresh-button" disabled={market.loading} onClick={refresh} aria-label={t("刷新汇率数据")}><RefreshCw className={market.loading?"spin":""} size={16}/>{market.loading?t("正在更新"):t("刷新数据")}</button></div></div>
-    <nav className="section-nav" aria-label={t("看板导航")}><div><a href="#history">{t("历史走势")}</a><a href="#converter">{t("快捷换算")}</a><a href="#rates">{t("汇率列表")}</a></div><a href="https://github.com/ggh-cioud/huiguan-fx" target="_blank" rel="noreferrer"><ArrowUpRight size={15}/>{t("开源项目")}</a></nav>
-    <div className="market-toolbar"><span><Globe2 size={16}/>{data?t("{count} 种货币",{count:quotes.length}):t("全球货币")}<i/><span className="toolbar-date">{latestDate?`${t("最近报价 {time}",{time:quoteTime(latestDate)})}${hourly?t("（北京时间）"):""}`:t("获取最新可用报价")}</span></span><div className="base-control"><span>{t("基准货币")}</span><CurrencySelect value={base} onChange={setGlobalBase} currencies={currencies} label={t("基准货币")}/></div></div>
-    {data?.setupRequired&&<div className="connection-banner" role="status"><Info size={16}/><span>{t("小时级待启用：完成免费数据源配置并重启网站后，点击重新连接。当前仍显示每日参考数据。")}</span><button onClick={refresh}>{t("重新连接")}</button></div>}
+    <header className="topbar">
+      <a href="/" className="brand" aria-label={t("汇观 FX 首页")}>
+        <span className="brand-icon"><ArrowDownUp size={22}/></span><strong>{t("汇观")}<span>FX</span></strong>
+      </a>
+      <nav className="section-nav" aria-label={t("看板导航")}>
+        <a href="#history">{t("历史走势")}</a>
+        <a href="#converter">{t("快捷换算")}</a>
+        <a href="#rates">{t("汇率列表")}</a>
+        <a href="https://github.com/ggh-cioud/huiguan-fx" target="_blank" rel="noreferrer"><CodeXml size={16}/>{t("开源项目")}</a>
+      </nav>
+      <LanguageSwitch/>
+      <button className="icon-button header-bell" aria-label={t("打开汇率提醒，{count} 条待触发",{count:activeCount})} onClick={()=>setAlertsOpen(true)}>
+        <Bell size={20}/>{activeCount>0&&<span className="notification-count">{activeCount}</span>}
+      </button>
+    </header>
+    <main className="workspace" id="main">
+    <div className="overview">
+      <div className="overview-title">
+        <h1>{t("全球汇率看板")}</h1>
+        <span className="reference-badge">{frequencyLabel}</span>
+      </div>
+      <div className="overview-meta">
+        <span><Globe2 size={15}/>{data?t("{count} 种货币",{count:quotes.length}):t("全球货币")}</span>
+        {latestDate && <time dateTime={latestDate}>{t("最近报价 {time}",{time:quoteTime(latestDate)})}{hourly?t("（北京时间）"):""}</time>}
+        {staleQuotes.length > 0 && <Popover>
+          <PopoverTrigger asChild>
+            <button className="stale-trigger">
+              <Clock3 size={14}/>{t("{count} 种报价过期", {count:staleQuotes.length})}<ChevronDown size={14}/>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="stale-popover" collisionPadding={12} aria-label={t("过期报价")}>
+            <h2>{t("过期报价")}</h2>
+            <p>{t("请核对以下报价日期。过期报价不会触发提醒。")}</p>
+            <ul tabIndex={0} aria-label={t("过期报价")}>
+              {staleQuotes.map(q=><li key={q.code}>
+                <strong>{q.code}</strong><span>{name(q.code,q)}</span>
+                <time dateTime={q.date}>{quoteTime(q.date)}{hourly?" UTC+8":""}</time>
+              </li>)}
+            </ul>
+            <button className="button secondary" onClick={refresh} disabled={market.loading}><RefreshCw size={15}/>{t("检查更新")}</button>
+          </PopoverContent>
+        </Popover>}
+      </div>
+      <div className="base-control">
+        <span>{t("基准货币")}</span>
+        <CurrencySelect value={base} onChange={setGlobalBase} currencies={currencies} label={t("基准货币")}/>
+      </div>
+      <div className="heading-actions">
+        <button className="button secondary" onClick={()=>setAlertsOpen(true)}><Bell size={16}/>{t("设置提醒")}</button>
+        <button className="button primary refresh-button" disabled={market.loading} onClick={refresh} aria-label={t("刷新汇率数据")}>
+          <RefreshCw className={market.loading?"spin":""} size={16}/>{market.loading?t("正在更新"):t("刷新数据")}
+        </button>
+      </div>
+    </div>
     {market.error&&<div className="connection-banner" role="alert"><Info size={16}/><span>{errorText(market.error)}{data?t(" 当前显示上次保存的报价，请核对时间。"):""}</span><button onClick={refresh}>{t("重新连接")}</button></div>}
-    {staleCount>0&&<div className="connection-banner" role="status"><Clock3 size={16}/><span>{t("{count} 种货币的报价已过期。请核对报价时间；过期报价不会触发到价提醒。",{count:staleCount})}</span><button onClick={refresh} disabled={market.loading}>{t("检查更新")}</button></div>}
-    <section className="quote-grid" aria-label={t("主要汇率")}>{primaryCodes.map(code=>{const quote=quotes.find(q=>q.code===code);return <button className={`quote-card ${selected===code?"selected-card":""}`} key={code} onClick={()=>selectChart(code)} aria-label={t("查看 {from} 兑 {to} 历史走势",{from:code,to:base})} aria-pressed={selected===code}><div className="quote-card-label"><Coin code={code}/><div><strong>{code} / {base}</strong><span>{name(code)}</span></div><ArrowUpRight size={16}/></div><div className="quote-value">{quote?formatRate(quote.rate):"—"}</div><div className="quote-card-bottom"><div className={changeClass(quote?.change??null)}>{quote?change(quote.change):t("等待报价")}<span className="quote-caption">{comparisonLabel}</span></div>{quote&&<Sparkline points={quote.points}/>}</div><span className="card-date">{quote?`${quoteTime(quote.date)}${isOlderQuote(quote.date,now)?` · ${t("报价过期")}`:""}`:t("等待参考报价")}</span></button>;})}</section>
-    <div className="analysis-grid"><section className="panel history-panel" ref={historyRef} id="history"><div className="panel-heading history-heading"><div><h2><ChartNoAxesCombined size={18}/>{t("历史日线")}</h2><p>{t("1 {from} 可兑换的 {to} 数量 · Frankfurter",{from:selected,to:base})}</p></div><div className="history-tools"><button className="icon-button export-history" onClick={exportHistory} disabled={history.loading||!history.data?.points.length} aria-label={t("导出历史日线 CSV")} title={t("导出历史日线 CSV")}><Download size={18}/></button><CurrencySelect value={selected} onChange={setSelected} currencies={currencies} exclude={[base]} label={t("走势货币")}/></div></div><div className="history-summary"><div><span className="quote-caption">{t(hourly?"当前小时报价":"当前每日报价")}</span><strong className="history-price mono">{current?formatRate(current.rate):"—"}<small>{base}</small></strong><span className={changeClass(current?.change??null)}>{current?change(current.change):t("等待报价")}<span className="quote-caption">{comparisonLabel}</span></span></div><PeriodSelect days={days} onChange={setDays}/></div>{history.loading ? <Notice loading title={t("正在获取历史走势")} detail={`${selected} / ${base}`}/> : history.error ? <Notice title={t("历史走势暂不可用")} detail={errorText(history.error)} retry={refresh}/> : <LoadBoundary fallback={<Notice title={t("图表未能加载")} detail={t("当前报价仍可使用，请刷新页面重试。")} retry={()=>window.location.reload()}/>} ><Suspense fallback={<div className="history-chart chart-skeleton" aria-busy="true"/>}><RateChart points={history.data?.points||[]} quote={selected} base={base} loading={history.loading} error={history.error} retry={refresh}/></Suspense></LoadBoundary>}<div className="chart-footnote"><Clock3 size={13}/><span>{history.data?.points.length?`${history.data.points[0].date} — ${history.data.points.at(-1)!.date} · ${t("每日参考数据")}` : t("历史记录按报价日展示")}</span><span>{t("日线与当前小时报价来源不同，数值可能存在差异")}</span></div></section>
+    <section className="quote-grid" aria-label={t("主要汇率")}>
+      {primaryCodes.map(code=>{
+        const quote = quotes.find(q=>q.code===code);
+        const stale = quote && isOlderQuote(quote.date,now);
+        return <button className={selected===code?"quote-card selected-card":"quote-card"} key={code}
+          onClick={()=>selectChart(code)} aria-label={t("查看 {from} 兑 {to} 历史走势",{from:code,to:base})} aria-pressed={selected===code}>
+          <div className="quote-card-label">
+            <Coin code={code}/><div><strong>{code} / {base}</strong><span>{name(code)}</span></div>
+            {selected===code && <Check size={16} aria-hidden="true"/>}
+          </div>
+          <div className="quote-value">{quote?formatRate(quote.rate):"—"}</div>
+          <div className="quote-card-bottom">
+            <div className={changeClass(quote?.change??null)}>{quote?change(quote.change):t("等待报价")}
+              {quote && <span className="quote-caption">{comparisonLabel}</span>}
+            </div>
+            {quote && <Sparkline points={quote.points}/>}
+          </div>
+          {quote && (stale || quote.date!==latestDate) && <span className={stale?"card-date warning-text":"card-date"}>
+            {quoteTime(quote.date)}{stale && " · "+t("报价过期")}
+          </span>}
+        </button>;
+      })}
+    </section>
+    <div className="analysis-grid"><section className="panel history-panel" ref={historyRef} id="history"><div className="panel-heading history-heading"><div><h2><ChartNoAxesCombined size={18}/>{t("历史日线")}</h2><p>{t("1 {from} 可兑换的 {to} 数量 · Frankfurter",{from:selected,to:base})}</p></div><div className="history-tools"><button className="icon-button export-history" onClick={exportHistory} disabled={history.loading||!history.data?.points.length} aria-label={t("导出历史日线 CSV")} title={t("导出历史日线 CSV")}><Download size={18}/></button><CurrencySelect value={selected} onChange={setSelected} currencies={currencies} exclude={[base]} label={t("走势货币")}/></div></div><div className="history-summary"><div><span className="quote-caption">{t(hourly?"当前小时报价":"当前每日报价")}</span><strong className="history-price mono">{current?formatRate(current.rate):"—"}<small>{base}</small></strong><span className={changeClass(current?.change??null)}>{current?change(current.change):t("等待报价")}<span className="quote-caption">{comparisonLabel}</span></span></div><PeriodSelect days={days} onChange={setDays}/></div>{history.loading ? <Notice loading title={t("正在获取历史走势")} detail={`${selected} / ${base}`}/> : history.error ? <Notice title={t("历史走势暂不可用")} detail={errorText(history.error)} retry={refresh}/> : <LoadBoundary fallback={<Notice title={t("图表未能加载")} detail={t("当前报价仍可使用，请刷新页面重试。")} retry={()=>window.location.reload()}/>} ><Suspense fallback={<div className="history-chart chart-skeleton" aria-busy="true"/>}><RateChart points={history.data?.points||[]} quote={selected} base={base} loading={history.loading} error={history.error} retry={refresh}/></Suspense></LoadBoundary>}<div className="chart-footnote"><Clock3 size={13}/><span>{history.data?.points.length?`${history.data.points[0].date} — ${history.data.points.at(-1)!.date} · ${t("每日参考数据")}` : t("历史记录按报价日展示")}</span>{hourly && <span>{t("日线与当前小时报价来源不同，数值可能存在差异")}</span>}</div></section>
     <aside className="utility-column"><Converter from={from} to={to} input={{amount,...costs}} pair={conversion.pair} error={conversion.error} currencies={currencies} setFrom={setFrom} setTo={setTo} update={updateConversion} swap={()=>{setFrom(to);setTo(from);}} share={share} now={now}/><button className="alert-shortcut" onClick={()=>setAlertsOpen(true)}><span className="alert-shortcut-icon"><Bell size={19}/></span><span><strong>{t("不错过目标汇率")}</strong><small>{activeCount?t("{count} 条提醒等待触发",{count:activeCount}):t("设置本机到价提醒")}</small></span><ChevronRight size={17}/></button></aside></div>
     <section className="panel rates-panel" id="rates"><Tabs value={tab} onValueChange={v=>{setTab(v);setLimit(12);}}><div className="panel-heading rates-heading"><TabsList className="market-tabs" variant="line" aria-label={t("汇率列表范围")}><TabsTrigger value="common">{t("常用货币")}</TabsTrigger><TabsTrigger value="all">{t("全部货币")}<span>{quotes.length||"—"}</span></TabsTrigger><TabsTrigger value="favorites"><Star size={14}/>{t("我的自选")}<span>{favorites.filter(c=>c!==base).length}</span></TabsTrigger></TabsList><div className="table-controls"><button className="button secondary export-rates" onClick={exportRates} disabled={!data||!filtered.length||market.loading} aria-label={t("导出当前筛选的汇率 CSV")}><Download size={16}/><span>{t("导出 CSV")}</span></button><div className="search-box"><Search size={16}/><Input aria-label={t("搜索货币")} placeholder={t("搜索货币名称或代码")} value={query} onChange={e=>{setQuery(e.target.value);setLimit(12);if(e.target.value.trim()&&tab==="common")setTab("all");}}/></div><Select value={sort} onValueChange={setSort}><SelectTrigger aria-label={t("汇率排序")} className="sort-select"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="default">{t("默认排序")}</SelectItem><SelectItem value="rate-desc">{t("汇率从高到低")}</SelectItem><SelectItem value="rate-asc">{t("汇率从低到高")}</SelectItem><SelectItem value="change">{t("涨幅从高到低")}</SelectItem></SelectContent></Select></div></div><TabsContent value={tab} className="rates-content">
-    {!data?(market.loading?<Notice loading title={t("正在连接汇率数据源")} detail={t("获取最新可用的参考报价")}/>:<Notice title={t("暂时无法获取报价")} detail={errorText(market.error) || t("请检查网络连接，稍后重试。")} retry={refresh}/>):!filtered.length?<div className="empty-state"><Search size={24}/><h3>{query?t("没有找到匹配的货币"):tab==="favorites"?t("还没有自选货币"):t("暂无可用报价")}</h3><p>{tab==="favorites"?t("点击货币旁的星标，把关注的汇率放在一起。"):tab==="common"?t("试试切换到全部货币，或搜索 USD、日元等关键词。"):t("换个名称或货币代码试试。")}</p>{(query||tab!=="all")&&<button className="button secondary" onClick={()=>{setQuery("");setTab("all");}}>{t("查看全部货币")}</button>}</div>:<><Table><TableHeader><TableRow><TableHead className="currency-col">{t("货币")}</TableHead><TableHead className="numeric">{t("汇率 / {base}",{base})}</TableHead><TableHead className="numeric">{comparisonLabel}</TableHead><TableHead className="numeric desktop-col">{t("近 7 日日线")}</TableHead><TableHead className="numeric desktop-col">{t("报价时间（北京）")}</TableHead><TableHead className="numeric desktop-col"><span className="sr-only">{t("查看走势")}</span></TableHead></TableRow></TableHeader><TableBody>{filtered.slice(0,limit).map(q=><TableRow key={q.code} className={selected===q.code?"selected-row":""}><TableCell><div className="currency-cell"><button className={`icon-button star-button ${favorites.includes(q.code)?"starred":""}`} onClick={()=>toggleFavorite(q.code)} aria-label={t(favorites.includes(q.code)?"取消{name}自选":"添加{name}自选",{name:name(q.code,q)})} aria-pressed={favorites.includes(q.code)}><Star size={16} fill={favorites.includes(q.code)?"currentColor":"none"}/></button><Coin code={q.code} small/><button className="currency-name" onClick={()=>selectChart(q.code,true)}><strong>{q.code}</strong><span>{name(q.code,q)}</span></button></div></TableCell><TableCell className="numeric mono">{formatRate(q.rate)}<span className="mobile-date">{quoteTime(q.date)}{isOlderQuote(q.date,now)&&` · ${t("较早")}`}</span></TableCell><TableCell className={`numeric ${changeClass(q.change)}`}>{change(q.change)}<span className="comparison-date">{q.previousDate?t("对比 {time}",{time:quoteTime(q.previousDate)}):t("缺少历史报价")}</span></TableCell><TableCell className="numeric desktop-col"><Sparkline points={q.points}/></TableCell><TableCell className="numeric muted desktop-col">{quoteTime(q.date)}{isOlderQuote(q.date,now)&&<span className="older-badge">{t("报价过期")}</span>}</TableCell><TableCell className="numeric desktop-col"><button className="icon-button" aria-label={t("查看 {from} 兑 {to} 历史走势",{from:q.code,to:base})} onClick={()=>selectChart(q.code,true)}><ChevronRight size={16}/></button></TableCell></TableRow>)}</TableBody></Table><div className="table-bottom"><span>{t("显示 {shown} / {total} 种货币 · 1 单位外币兑换 {base}",{shown:Math.min(limit,filtered.length),total:filtered.length,base})}</span>{limit<filtered.length&&<button className="text-button" onClick={()=>setLimit(v=>v+20)}>{t("显示更多")}<ChevronRight size={14}/></button>}<span className="local-saved"><Check size={13}/>{t("自选保存在本机")}</span></div></>}
+    {!data?(market.loading?<Notice loading title={t("正在连接汇率数据源")} detail={t("获取最新可用的参考报价")}/>:<Notice title={t("暂时无法获取报价")} detail={errorText(market.error) || t("请检查网络连接，稍后重试。")} retry={refresh}/>):!filtered.length?<div className="empty-state"><Search size={24}/><h3>{query?t("没有找到匹配的货币"):tab==="favorites"?t("还没有自选货币"):t("暂无可用报价")}</h3><p>{tab==="favorites"?t("点击货币旁的星标，把关注的汇率放在一起。"):tab==="common"?t("试试切换到全部货币，或搜索 USD、日元等关键词。"):t("换个名称或货币代码试试。")}</p>{(query||tab!=="all")&&<button className="button secondary" onClick={()=>{setQuery("");setTab("all");}}>{t("查看全部货币")}</button>}</div>:<><Table><TableHeader><TableRow><TableHead className="currency-col">{t("货币")}</TableHead><TableHead className="numeric">{t("汇率 / {base}",{base})}</TableHead><TableHead className="numeric">{comparisonLabel}</TableHead><TableHead className="numeric desktop-col">{t("近 7 日日线")}</TableHead><TableHead className="numeric desktop-col">{t(hourly?"报价时间（北京）":"报价日期")}</TableHead><TableHead className="numeric desktop-col"><span className="sr-only">{t("查看走势")}</span></TableHead></TableRow></TableHeader><TableBody>{filtered.slice(0,limit).map(q=><TableRow key={q.code} className={selected===q.code?"selected-row":""}><TableCell><div className="currency-cell"><button className={`icon-button star-button ${favorites.includes(q.code)?"starred":""}`} onClick={()=>toggleFavorite(q.code)} aria-label={t(favorites.includes(q.code)?"取消{name}自选":"添加{name}自选",{name:name(q.code,q)})} aria-pressed={favorites.includes(q.code)}><Star size={16} fill={favorites.includes(q.code)?"currentColor":"none"}/></button><Coin code={q.code} small/><button className="currency-name" onClick={()=>selectChart(q.code,true)}><strong>{q.code}</strong><span>{name(q.code,q)}</span></button></div></TableCell><TableCell className="numeric mono">{formatRate(q.rate)}<span className="mobile-date">{quoteTime(q.date)}{isOlderQuote(q.date,now)&&` · ${t("较早")}`}</span></TableCell><TableCell className={`numeric ${changeClass(q.change)}`}>{change(q.change)}<span className="comparison-date">{q.previousDate?t("对比 {time}",{time:quoteTime(q.previousDate)}):t("缺少历史报价")}</span></TableCell><TableCell className="numeric desktop-col"><Sparkline points={q.points}/></TableCell><TableCell className="numeric muted desktop-col">{quoteTime(q.date)}{isOlderQuote(q.date,now)&&<span className="older-badge">{t("报价过期")}</span>}</TableCell><TableCell className="numeric desktop-col"><button className="icon-button" aria-label={t("查看 {from} 兑 {to} 历史走势",{from:q.code,to:base})} onClick={()=>selectChart(q.code,true)}><ChevronRight size={16}/></button></TableCell></TableRow>)}</TableBody></Table><div className="table-bottom"><span>{t("显示 {shown} / {total} 种货币 · 1 单位外币兑换 {base}",{shown:Math.min(limit,filtered.length),total:filtered.length,base})}</span>{limit<filtered.length&&<button className="text-button" onClick={()=>setLimit(v=>v+20)}>{t("显示更多")}<ChevronRight size={14}/></button>}<span className="local-saved"><Check size={13}/>{t("自选保存在本机")}</span></div></>}
     </TabsContent></Tabs></section>
     {market.detailsLoading&&<p className="details-progress" role="status">{t("当前报价已显示，正在补充历史对比…")}</p>}{market.detailsError&&<p className="details-progress warning-text" role="status">{errorText(market.detailsError)}</p>}
-    <div className="data-status"><div><Clock3 size={14}/><span>{data?`${market.cached?t("本机保存"):t("最近获取")} ${quoteTime(data.fetchedAt)+t("（北京时间）")}`:t("等待连接")}</span>{hourly&&auto&&nextUpdateAt&&<span>{t("下次检查 {time}（北京）",{time:quoteTime(nextUpdateAt)})}</span>}{data&&!market.detailsLoading&&!market.detailsError&&!data.historyAvailable&&<span className="warning-text">{t("部分历史对比暂不可用")}</span>}</div><label className="auto-refresh"><Switch checked={auto} onCheckedChange={setAuto} aria-label={t("每小时自动更新")}/><span>{auto?t("每小时自动更新"):t("自动更新已暂停")}</span></label></div>
-    <footer><span>{t("汇观")} FX<span className="footer-divider">/</span>{t("看见货币的每一次变化")}</span><span>{t("当前报价")}<a href={hourly?"https://openexchangerates.org/":"https://frankfurter.dev/"} target="_blank" rel="noreferrer">{hourly?"Open Exchange Rates":"Frankfurter"} ↗</a> · {t("参考价，非银行成交价")}</span><a className="feedback-link" href="https://github.com/ggh-cioud/huiguan-fx/issues/new/choose" target="_blank" rel="noreferrer">{t("反馈问题")} ↗</a></footer>
-    <details className="data-disclosure"><summary><Info size={13}/>{t("数据说明")}</summary><p>{hourly?t("当前报价来自 Open Exchange Rates 免费小时级数据，页面运行且联网时每小时更新。报价时间以北京时间显示，采用数据源的真实发布时间。涨跌幅对比同一来源的前一个 UTC 日末报价；缺少对比时显示“暂无对比”。报价超过 2 小时未更新、时间无效或明显超前时，暂停触发提醒。"):t("当前仍使用 Frankfurter 每日参考数据，小时级尚未启用。每日报价超过 4 天时暂停触发提醒。")} {t("历史曲线与近 7 日日线均来自 Frankfurter 每日参考数据，与小时报价口径可能不同。手动刷新、基准切换、换算和提醒共用服务端小时缓存。参考价不包含银行点差和手续费；关闭页面后不检查提醒。自选、缓存与提醒保存在当前浏览器。")}</p></details>
+    <div className="data-status"><div><Clock3 size={14}/><span>{data?`${market.cached?t("本机保存"):t("最近获取")} ${quoteTime(data.fetchedAt)+t("（北京时间）")}`:t("等待连接")}</span>{hourly&&auto&&nextUpdateAt&&<span>{t("下次检查 {time}（北京）",{time:quoteTime(nextUpdateAt)})}</span>}{data&&!market.detailsLoading&&!market.detailsError&&!data.historyAvailable&&<span className="warning-text">{t("部分历史对比暂不可用")}</span>}</div><label className="auto-refresh"><Switch checked={auto} onCheckedChange={setAuto} aria-label={updateLabel}/><span>{auto?updateLabel:t("自动更新已暂停")}</span></label></div>
+    <footer><span>{t("汇观")} FX<span className="footer-divider">/</span>{t("看见货币的每一次变化")}</span><span>{t("当前报价")}<a href={hourly?"https://openexchangerates.org/":"https://frankfurter.dev/"} target="_blank" rel="noreferrer">{hourly?"Open Exchange Rates":"Frankfurter"}</a> · {t("参考价，非银行成交价")}</span><a className="feedback-link" href="https://github.com/ggh-cioud/huiguan-fx/issues/new/choose" target="_blank" rel="noreferrer">{t("反馈问题")}</a></footer>
+    <details className="data-disclosure">
+      <summary><Info size={14}/>{t("数据说明")}</summary>
+      {data && <p>{hourly
+        ? t("小时参考汇率来自 Open Exchange Rates，报价时间按北京时间显示。涨跌幅与前一个 UTC 日末比较。超过 2 小时、时间无效或明显超前的报价不会触发提醒。")
+        : t("每日参考汇率来自 Frankfurter。涨跌幅与上次发布的报价比较，不同货币的报价日期可能不同。超过 4 天的报价不会触发提醒。")}</p>}
+      <p>{t("历史走势来自 Frankfurter。参考汇率不含银行点差和手续费。自选和提醒保存在当前浏览器，关闭页面后不检查提醒。")}</p>
+    </details>
     </main>{alertsOpen&&<LoadBoundary fallback={<div className="alerts-loading" role="alert"><strong>{t("提醒未能加载")}</strong><p>{t("当前报价仍可使用，请刷新页面重试。")}</p><button className="button secondary" onClick={()=>setAlertsOpen(false)}>{t("关闭")}</button><button className="button secondary" onClick={()=>window.location.reload()}>{t("刷新页面重试")}</button></div>}><Suspense fallback={<div className="alerts-loading" role="status">{t("正在加载提醒…")}</div>}><RateAlerts key={alertsOpen?`${selected}-${base}-open`:"closed"} open={alertsOpen} setOpen={setAlertsOpen} initialFrom={selected} initialTo={base} currencies={currencies} alerts={alertState.alerts} add={addAlert} remove={id=>alertState.setAlerts(old=>old.filter(a=>a.id!==id))} status={alertState.status}/></Suspense></LoadBoundary>}
   </div>;
 }

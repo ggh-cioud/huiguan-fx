@@ -1,0 +1,5 @@
+{
+  "workerName": "huiguan-fx",
+  "databaseName": "huiguan-fx-cache",
+  "databaseId": "REPLACE_WITH_YOUR_D1_UUID"
+}

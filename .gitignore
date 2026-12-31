@@ -48,5 +48,11 @@ next-env.d.ts
 *.tsbuildinfo
 /.verification/
 
-# Personal Sites registration; use the public template in a fresh clone.
-/.openai/hosting.json
+# Deployment bindings, local development state and legacy hosting settings
+/cloudflare.local.json
+/.cf-runtime/
+/.openai/
+/wrangler.toml
+/wrangler.json
+/wrangler.jsonc
+*.local.json

@@ -14,10 +14,23 @@ export function writeLocal(key: string, value: unknown) {
   catch { if (!storageWarned) { storageWarned = true; toast.warning(translate(resolveLocale(document.documentElement.lang), "浏览器无法保存本机数据，关闭页面后设置可能丢失。")); } }
 }
 export async function requestJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(40000)]) : AbortSignal.timeout(40000) });
-  const json = await response.json() as T & { error?: string };
-  if (!response.ok) throw new Error(json?.error || "数据暂时不可用，请稍后重试。");
-  return json as T;
+  const timeout = AbortSignal.timeout(40000);
+  const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, { signal: deadline });
+    if (response.ok) return response.json() as Promise<T>;
+    const json = await response.json().catch(() => null) as { error?: string } | null;
+    const message = typeof json?.error === "string" ? json.error : "";
+    // Retry a transient gateway failure once within the original time budget.
+    // Respect explicit provider failures, rate limits and request cancellation.
+    if (attempt === 0 && (response.status === 502 || response.status === 504) &&
+        !response.headers.has("Retry-After") && (!message || message === "汇率服务暂时不可用，请稍后重试。")) {
+      await new Promise(resolve => setTimeout(resolve, 200 + Math.floor(Math.random() * 100)));
+      deadline.throwIfAborted();
+      continue;
+    }
+    throw new Error(message || "数据暂时不可用，请稍后重试。");
+  }
 }
 export function useQuoteClock() {
   const [now, setNow] = useState<number | undefined>(undefined);

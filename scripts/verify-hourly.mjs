@@ -13,7 +13,7 @@ for (const name of ['fx', 'oxr', 'fx-server']) {
 }
 const fx = await import(pathToFileURL(path.join(output, 'fx.mjs')));
 const { createHourlySource } = await import(pathToFileURL(path.join(output, 'oxr.mjs')));
-const fakeId = '0123456789abcdef0123456789abcdef';
+const fakeId = '0123456789abcdef'.repeat(2);
 let time = Date.parse('2026-09-10T10:12:00Z');
 const names = [];
 async function check(name, fn) { await fn(); names.push(name); }
@@ -34,6 +34,7 @@ await check('Concurrent consumers and refreshes share one hourly USD request', a
     assert.equal(String(url), 'https://openexchangerates.org/api/latest.json');
     assert.equal(options.headers.Authorization, `Token ${fakeId}`);
     assert.ok(!String(url).includes(fakeId));
+    assert.equal(options.redirect, 'manual');
     return Response.json(raw());
   } });
   const values = await Promise.all(Array.from({ length: 24 }, () => source.latest()));
@@ -55,7 +56,7 @@ await check('Persistent cache is reused after restart and isolated by credential
   const first = await fixture({ storage, fetcher }).latest();
   const second = await fixture({ storage, fetcher }).latest();
   assert.deepEqual(second, first); assert.equal(calls, 1);
-  await fixture({ storage, fetcher, appId: () => '11111111111111111111111111111111' }).latest();
+  await fixture({ storage, fetcher, appId: () => '1'.repeat(32) }).latest();
   assert.equal(calls, 2);
   assert.ok([...disk.keys()].every(key => !key.includes(fakeId)));
 });
@@ -71,7 +72,7 @@ await check('Previous UTC day uses one whole-table historical request', async ()
   await assert.rejects(() => fixture().previousDay(Date.parse('2026-09-10T01:00:00Z') / 1000), /历史对比报价日期不符/);
 });
 await check('Authentication, quota and network failures are explicit and throttled', async () => {
-  for (const status of [401, 403, 429, 503]) {
+  for (const status of [302, 401, 403, 429, 503]) {
     let calls = 0;
     const source = fixture({ fetcher: async () => { calls++; return new Response('fixture error', { status }); } });
     const failures = await Promise.allSettled(Array.from({ length: 8 }, () => source.latest()));
@@ -151,7 +152,7 @@ try {
     await assert.rejects(() => server.getHistory('USD','CNY',2), error => error.status === 400);
   });
   await check('Configured provider failure does not silently fall back to daily rates', async () => {
-    process.env.OPEN_EXCHANGE_RATES_APP_ID = '22222222222222222222222222222222';
+    process.env.OPEN_EXCHANGE_RATES_APP_ID = '2'.repeat(32);
     globalThis.fetch = async () => new Response('unavailable', { status: 401 });
     await assert.rejects(() => server.getPair('USD','CNY'), error => error.status === 503);
     const response = server.apiError(new Error(fakeId));

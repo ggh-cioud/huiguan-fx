@@ -25,6 +25,67 @@ test("current quotes are usable while history details are pending or fail", asyn
   await expect(page.getByRole("button", { name: "复制结果", exact: true })).toBeEnabled();
 });
 
+test("one transient gateway failure recovers independently for the board and converter", async ({ page, context }) => {
+  await mockMarket(context);
+  const hits = { quotes: 0, pair: 0 };
+  await context.route("**/api/**", async route => {
+    const url = new URL(route.request().url());
+    const group = url.pathname === "/api/quote" ? "pair" : url.searchParams.get("view") === "quotes" ? "quotes" : null;
+    if (!group || ++hits[group] > 1) return route.fallback();
+    if (group === "pair") return route.fulfill({ status: 502, contentType: "text/html", body: "Bad Gateway" });
+    return route.fulfill({ status: 502, json: { error: "汇率服务暂时不可用，请稍后重试。" } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".quote-card").first()).toContainText("7.0000");
+  await expect(page.getByTestId("conversion-output")).toHaveText("7,000.00CNY");
+  expect(hits).toEqual({ quotes: 2, pair: 2 });
+});
+
+test("persistent gateway errors stop after one retry and quota errors never retry", async ({ page, context }) => {
+  await mockMarket(context);
+  let quotes = 0, pairs = 0;
+  await context.route("**/api/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/quote") {
+      pairs++;
+      return route.fulfill({ status: 503, json: { error: "小时级接口额度或请求频率受限，请检查账户额度后重试。" } });
+    }
+    if (url.searchParams.get("view") === "quotes") {
+      quotes++;
+      return route.fulfill({ status: 502, json: { error: "汇率服务暂时不可用，请稍后重试。" } });
+    }
+    return route.fallback();
+  });
+  await page.goto("/");
+  await expect(page.locator(".connection-banner")).toContainText("汇率服务暂时不可用");
+  await expect(page.locator("#conversion-help")).toContainText("小时级接口额度");
+  expect(quotes).toBe(2);
+  expect(pairs).toBe(1);
+});
+
+test("daily rates show the stale currency and quote date in both languages", async ({ page, context }) => {
+  const market = await mockMarket(context, { daily: true });
+  await page.goto("/");
+  await expect(page.getByTestId("conversion-output")).toHaveText("7,000.00CNY");
+  const badge = page.locator(".reference-badge").filter({ visible: true });
+  const popover = page.locator(".stale-popover");
+  for (const language of ["zh-CN", "en"]) {
+    if (language === "en") await page.getByRole("button", { name: "Switch to English" }).click();
+    await expect(badge).toHaveText(language === "en" ? "Daily reference rates" : "每日参考汇率");
+    await expect(page.locator("body")).not.toContainText(/重启网站|小时级待启用|restart the site|hourly rates are not enabled/i, { useInnerText: true });
+    await expect(page.locator(".chart-footnote")).toBeVisible();
+    await expect(page.locator(".chart-footnote")).not.toContainText(/小时|hourly/i);
+    await page.locator(".stale-trigger").click();
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText("EUR");
+    await expect(popover).toContainText(market.staleDate);
+    await expect(popover).not.toContainText("USD");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
+  }
+});
+
 test("fees, spread, target inversion and copied result agree in both languages", async ({ page, context }) => {
   await mockMarket(context); await page.goto("/"); await costs(page);
   await expect(page.getByTestId("conversion-output")).toHaveText("6,722.10CNY");

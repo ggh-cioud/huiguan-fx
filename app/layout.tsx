@@ -4,7 +4,8 @@ import "./market-tools.css";
 
 export const metadata: Metadata = {
   title: "汇观 FX · 全球汇率看板",
-  description: "中英文汇率看板：小时参考报价、历史日线、货币换算、自选与本机到价提醒。",
+  description: "用中英文查询全球参考汇率，查看历史日线，估算换汇费用并设置本机到价提醒。",
+  other: { "huiguan-origin": "huiguan-worker-v1" },
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

@@ -13,7 +13,7 @@ export function CurrencySelect({ value, onChange, currencies, label, exclude = [
   const [open, setOpen] = useState(false);
   const options = currencies.length ? [...currencies].sort((a,b) => (COMMON.indexOf(a.code) < 0 ? 999 : COMMON.indexOf(a.code)) - (COMMON.indexOf(b.code) < 0 ? 999 : COMMON.indexOf(b.code)) || a.code.localeCompare(b.code)) : Object.keys(NAMES).map(code => ({ code, name: currencyName(code), englishName: localizedCurrencyName(code, "en") }));
   return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><button type="button" aria-label={label} className="currency-select"><span>{value} · {name(value)}</span><ChevronsUpDown size={14} aria-hidden="true"/></button></PopoverTrigger>
+    <PopoverTrigger asChild><button type="button" aria-label={label} className="currency-select" title={value+" · "+name(value,currencies.find(c=>c.code===value))}><span>{value} · {name(value)}</span><ChevronsUpDown size={14} aria-hidden="true"/></button></PopoverTrigger>
     <PopoverContent className="currency-picker" align="end" aria-label={t("选择{label}",{label})}>
       <Command label={t("{label}选项",{label})} loop>
         <CommandInput placeholder={t("搜索代码、中文或英文名称")} aria-label={t("搜索{label}",{label})}/>

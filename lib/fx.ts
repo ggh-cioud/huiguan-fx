@@ -11,9 +11,10 @@ export function alertMatches(alert: RateAlert, quote: PairRate, now = Date.now()
 }
 export const COMMON = ["USD", "EUR", "JPY", "GBP", "HKD", "AUD", "CAD", "CHF", "SGD", "KRW", "NZD", "THB", "CNY", "INR", "MYR", "AED"];
 export const NAMES: Record<string, string> = { CNY: "人民币", USD: "美元", EUR: "欧元", JPY: "日元", GBP: "英镑", HKD: "港币", AUD: "澳大利亚元", CAD: "加拿大元", CHF: "瑞士法郎", SGD: "新加坡元", KRW: "韩元", NZD: "新西兰元", THB: "泰铢", INR: "印度卢比", MYR: "马来西亚林吉特", AED: "阿联酋迪拉姆", TWD: "新台币", MOP: "澳门元" };
+let currencyNamesZh: Intl.DisplayNames | undefined;
 export function currencyName(code: string, fallback = code) {
   if (NAMES[code]) return NAMES[code];
-  try { return new Intl.DisplayNames(["zh-CN"], { type: "currency" }).of(code) || fallback; } catch { return fallback; }
+  try { return (currencyNamesZh ??= new Intl.DisplayNames(["zh-CN"], { type: "currency", fallback: "none" })).of(code) || fallback; } catch { return fallback; }
 }
 export function formatRate(value: number) {
   if (!Number.isFinite(value)) return "—";

@@ -24,13 +24,23 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+      - name: Check tracked files and release metadata
+        run: npm run check:public
       - run: npm run install:ci
       - run: npm run check
       - run: npm run build
+      - name: Exercise built Workers with local D1 and mock providers
+        if: runner.os == 'Linux'
+        run: npm run test:worker
+      - name: Validate the Worker bundle without publishing
+        if: runner.os == 'Linux'
+        run: npm run preview:deploy
       - name: Install test browser
         if: runner.os == 'Linux'
         run: npx playwright install --with-deps --only-shell chromium
